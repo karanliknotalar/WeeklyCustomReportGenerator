@@ -65,7 +65,7 @@ public static class Tools
 
     public static List<string> GenerateYearlyWeeklyRegexPatterns()
     {
-        var staticPrefix = $@"(?i)^(?!.*\b(?:{Form1.IgnoreList})\b)(?:(?!.*\bzeyil|zeyili\b)|(?=.*\bİptal\b)).*";
+        var staticPrefix = $@"(?i)^(?!.*\b(?:{Form1.IgnoreList})\b)(?:(?!.*\bzeyi?l)|(?=.*\b[İIiı]ptal\b)).*";
 
         var today = DateTime.Now.Date;
         var weeklyRegexList = new List<string>();
@@ -112,7 +112,7 @@ public static class Tools
 
     public static List<string> GenerateYearlyWeeklyRegexPatternsShort()
     {
-        var staticPrefix = $@"(?i)^(?!.*\b(?:{Form1.IgnoreList})\b)(?:(?!.*\bzeyil|zeyili\b)|(?=.*\bİptal\b)).*";
+        var staticPrefix = $@"(?i)^(?!.*\b(?:{Form1.IgnoreList})\b)(?:(?!.*\bzeyi?l)|(?=.*\b[İIiı]ptal\b)).*";
 
         var today = DateTime.Now.Date;
         var year = today.Year - 2;
@@ -130,9 +130,7 @@ public static class Tools
 
         for (var j = 0; j < 3; j++)
         {
-            weeklyRegexList.Add(
-                $@"(?i)^(?!.*\b(?:{Form1.IgnoreList})\b)(?:(?!.*\bzeyil|zeyili\b)|(?=.*\bİptal\b)).*(\d{2}\.\d{2}\."
-                + $"{year}).*");
+            weeklyRegexList.Add(staticPrefix + @"(\d{2}\.\d{2}\." + year + @").*");
             year++;
         }
 
@@ -412,7 +410,6 @@ public static class Tools
         const int colWidthTotalGallery = 10;
         const int colWidthTotalPrice = 15;
         const int colWidthAvgPrice = 15;
-        const int colWidthGrandTotal = 58;
 
         sb.Append("Poliçe".PadRight(colWidthCategory));
         sb.Append("Toplam".PadLeft(colWidthTotalCount));
