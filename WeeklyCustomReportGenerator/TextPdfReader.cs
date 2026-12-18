@@ -1,5 +1,6 @@
 ﻿#nullable enable
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -41,9 +42,18 @@ public partial class TextPdfReader
                 var definitelyNeedsEuroConversion = company.DefinitelyEuroConversionPathKeywords.Any(pdfPath.Contains);
                 //definitelyNeedsEuroConversion tl pattern ile bulduğu euro olan primi, tl olarak yazmak yerine zorunlu olarak euro ya çevirir.
 
-                var patternToUse = needsEuroConversion && company.EurTotalPriceRegexPattern != null
-                    ? company.EurTotalPriceRegexPattern
-                    : company.TlTotalPriceRegexPattern;
+                var needsUsdConversion = company.UsdConversion == UsdConversionMode.WhenPathContains &&
+                                         PathContainsAny(pdfPath, company.UsdConversionPathKeywords);
+                var definitelyNeedsUsdConversion = PathContainsAny(pdfPath, company.DefinitelyUsdConversionPathKeywords);
+                //definitelyNeedsUsdConversion tl pattern ile bulduğu usd olan primi, tl olarak yazmak yerine zorunlu olarak usd ye çevirir.
+
+                string patternToUse;
+                if (needsEuroConversion && company.EurTotalPriceRegexPattern != null)
+                    patternToUse = company.EurTotalPriceRegexPattern;
+                else if (needsUsdConversion && company.UsdTotalPriceRegexPattern != null)
+                    patternToUse = company.UsdTotalPriceRegexPattern;
+                else
+                    patternToUse = company.TlTotalPriceRegexPattern;
 
                 // var match = Regex.Match(pdfContent, patternToUse, RegexOptions.IgnoreCase);
                 var matches = Regex.Matches(pdfContent, patternToUse, RegexOptions.IgnoreCase);
@@ -69,6 +79,10 @@ public partial class TextPdfReader
                     {
                         pdfReadResult.FoundTotalPrice = await EuroToTlConversion(pdfPathForDate: pdfPath, foundPrice!);
                     }
+                    else if (needsUsdConversion || definitelyNeedsUsdConversion)
+                    {
+                        pdfReadResult.FoundTotalPrice = await UsdToTlConversion(pdfPathForDate: pdfPath, foundPrice!);
+                    }
                     else
                     {
                         pdfReadResult.FoundTotalPrice = foundPrice;
@@ -76,19 +90,39 @@ public partial class TextPdfReader
 
                     pdfReadResult.IsSuccess = true;
                 }
-                else if (company.EuroConversion == EuroConversionMode.FallbackToEurWhenPathContains
-                         && company.EurTotalPriceRegexPattern != null
-                         && company.EuroConversionPathKeywords.Any(pdfPath.Contains))
+                else
                 {
-                    var matchEur = Regex.Match(pdfContent, company.EurTotalPriceRegexPattern, RegexOptions.IgnoreCase);
-                    if (matchEur.Success)
+                    if (company.EuroConversion == EuroConversionMode.FallbackToEurWhenPathContains
+                        && company.EurTotalPriceRegexPattern != null
+                        && company.EuroConversionPathKeywords.Any(pdfPath.Contains))
                     {
-                        var foundPrice = !string.IsNullOrEmpty(matchEur.Groups[1].Value)
-                            ? matchEur.Groups[1].Value
-                            : matchEur.Groups[2].Value;
+                        var matchEur = Regex.Match(pdfContent, company.EurTotalPriceRegexPattern, RegexOptions.IgnoreCase);
+                        if (matchEur.Success)
+                        {
+                            var foundPrice = !string.IsNullOrEmpty(matchEur.Groups[1].Value)
+                                ? matchEur.Groups[1].Value
+                                : matchEur.Groups[2].Value;
 
-                        pdfReadResult.FoundTotalPrice = await EuroToTlConversion(pdfPathForDate: pdfPath, foundPrice);
-                        pdfReadResult.IsSuccess = true;
+                            pdfReadResult.FoundTotalPrice = await EuroToTlConversion(pdfPathForDate: pdfPath, foundPrice);
+                            pdfReadResult.IsSuccess = true;
+                        }
+                    }
+
+                    if (!pdfReadResult.IsSuccess
+                        && company.UsdConversion == UsdConversionMode.FallbackToUsdWhenPathContains
+                        && company.UsdTotalPriceRegexPattern != null
+                        && PathContainsAny(pdfPath, company.UsdConversionPathKeywords))
+                    {
+                        var matchUsd = Regex.Match(pdfContent, company.UsdTotalPriceRegexPattern, RegexOptions.IgnoreCase);
+                        if (matchUsd.Success)
+                        {
+                            var foundPrice = !string.IsNullOrEmpty(matchUsd.Groups[1].Value)
+                                ? matchUsd.Groups[1].Value
+                                : matchUsd.Groups[2].Value;
+
+                            pdfReadResult.FoundTotalPrice = await UsdToTlConversion(pdfPathForDate: pdfPath, foundPrice);
+                            pdfReadResult.IsSuccess = true;
+                        }
                     }
                 }
 
@@ -136,4 +170,18 @@ public partial class TextPdfReader
         var tlAmount = Tools.ParseTotalPrice(foundPrice) * euroRate;
         return tlAmount.ToString("N2", new CultureInfo("tr-TR"));
     }
+
+    private static async Task<string> UsdToTlConversion(string pdfPathForDate, string foundPrice)
+    {
+        var usdRate = await UsdRateFetcher.GetUsdRateFromFilePathAsync(pdfPathForDate);
+        var tlAmount = Tools.ParseTotalPrice(foundPrice) * usdRate;
+        return tlAmount.ToString("N2", new CultureInfo("tr-TR"));
+    }
+
+    // USD anahtar kelimeleri (KONUT, İŞYERİ) büyük/küçük harf ve Türkçe İ/I farkından
+    // etkilenmesin diye tr-TR kültürüyle, harf duyarsız aranır.
+    private static readonly CultureInfo TrCulture = new("tr-TR");
+
+    private static bool PathContainsAny(string path, List<string> keywords) =>
+        keywords.Any(k => TrCulture.CompareInfo.IndexOf(path, k, CompareOptions.IgnoreCase) >= 0);
 }

@@ -297,7 +297,11 @@ public static class Tools
                                company.EuroConversionPathKeywords.Any(pdfPath.Contains) &&
                                company.EurTotalPriceRegexPattern != null
                 ? company.EurTotalPriceRegexPattern
-                : company.TlTotalPriceRegexPattern;
+                : company.UsdConversion == UsdConversionMode.WhenPathContains &&
+                  company.UsdConversionPathKeywords.Any(k => pdfPath.IndexOf(k, StringComparison.CurrentCultureIgnoreCase) >= 0) &&
+                  company.UsdTotalPriceRegexPattern != null
+                    ? company.UsdTotalPriceRegexPattern
+                    : company.TlTotalPriceRegexPattern;
 
             var logContent = $"İşlem Zamanı: {DateTime.Now:dd.MM.yyyy HH:mm:ss}\n";
             logContent += $"PDF Dosya Yolu: {pdfPath}\n";

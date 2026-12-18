@@ -171,6 +171,7 @@
         <Compile Include="Company.cs" />
         <Compile Include="CustomerAnalysisExcelWriter.cs" />
         <Compile Include="EuroRateFetcher.cs" />
+        <Compile Include="UsdRateFetcher.cs" />
         <Compile Include="ExelItem.cs" />
         <Compile Include="ExternalData.cs" />
         <Compile Include="Form1.cs">

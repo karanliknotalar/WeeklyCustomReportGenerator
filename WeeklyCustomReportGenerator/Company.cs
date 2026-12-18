@@ -17,6 +17,13 @@ public class Company
 
     public List<string> EuroConversionPathKeywords { get; set; } = [];
     public List<string> DefinitelyEuroConversionPathKeywords { get; set; } = [];
+
+    public string? UsdTotalPriceRegexPattern { get; set; }
+
+    public UsdConversionMode UsdConversion { get; set; } = UsdConversionMode.None;
+
+    public List<string> UsdConversionPathKeywords { get; set; } = [];
+    public List<string> DefinitelyUsdConversionPathKeywords { get; set; } = [];
 }
 
 // JsonConverter sayesinde bu alan json dosyasında 0/1/2 yerine
@@ -27,4 +34,12 @@ public enum EuroConversionMode
     None,
     WhenPathContains,
     FallbackToEurWhenPathContains // TL pattern tutmazsa EUR'a dene
+}
+
+[JsonConverter(typeof(StringEnumConverter))]
+public enum UsdConversionMode
+{
+    None,
+    WhenPathContains,
+    FallbackToUsdWhenPathContains // TL pattern tutmazsa USD'ye dene
 }
